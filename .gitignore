@@ -62,10 +62,3 @@ Thumbs.db
 # Logs
 *.log
 logs/
-
-# Images and screenshots  
-*.png
-*.jpg
-*.jpeg
-*.gif
-*.bmp
