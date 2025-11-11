@@ -3,93 +3,998 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ask the Multi MCP Agent</title>
+    <title>AI ↔ MCP Flow Visualizer</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
     <style>
-        body { font-family: Arial, sans-serif; margin: 40px; background: #f4faff; }
-        #result { margin-top: 20px; padding: 10px; border: 1px solid #ccc; }
-        input, button { font-size: 1rem; }
-        .container { display: flex; gap: 40px; align-items: flex-start; }
-        .qa-section { flex: 2; }
-        .tools-section { flex: 1; min-width: 250px; }
-        .tools-list { list-style: none; padding: 0; background: #e6f0fa; border-radius: 6px; border: 1px solid #0078d4; min-height: 60px; }
-        .tool-item { margin-bottom: 12px; }
-        .tool-item strong { display: block; color: #0078d4; }
-        .tool-item span { font-size: 0.95em; color: #555; }
-        h1, h2 { color: #0078d4; }
-        #loader {
-            display: none;
-            border: 4px solid #e6f0fa;
-            border-top: 4px solid #0078d4;
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .main-container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 20px;
+        }
+        
+        .header h1 {
+            color: #667eea;
+            font-size: 2rem;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .query-form {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .query-input {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+        
+        .query-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .btn {
+            padding: 15px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102,126,234,0.4);
+        }
+        
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            padding: 8px 16px;
+            font-size: 0.9rem;
+        }
+        
+        .btn-small {
+            padding: 5px 10px;
+            font-size: 0.85rem;
+        }
+        
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-top-color: white;
             border-radius: 50%;
-            width: 32px;
-            height: 32px;
             animation: spin 1s linear infinite;
-            margin-left: 16px;
-            vertical-align: middle;
+            margin-left: 10px;
         }
+        
         @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+            to { transform: rotate(360deg); }
         }
-        button { background: #0078d4; color: #fff; border: none; border-radius: 4px; cursor: pointer; transition: background 0.2s; }
-        button:hover { background: #005fa3; }
+        
+        .content-layout {
+            display: grid;
+            grid-template-columns: 1fr 450px;
+            gap: 20px;
+        }
+        
+        /* Left Panel */
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .result-card, .mcp-resources-card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        .card-title {
+            font-size: 1.3rem;
+            color: #667eea;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .result-content {
+            line-height: 1.8;
+            color: #333;
+        }
+        
+        .result-content h1, .result-content h2, .result-content h3 {
+            color: #667eea;
+            margin-top: 1.2em;
+            margin-bottom: 0.6em;
+        }
+        
+        .result-content code {
+            background: #f0f0f0;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            color: #e83e8c;
+        }
+        
+        .result-content pre {
+            background: #2d2d2d;
+            color: #f8f8f2;
+            padding: 15px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 1em 0;
+        }
+        
+        .result-content pre code {
+            background: none;
+            color: inherit;
+            padding: 0;
+        }
+        
+        .mcp-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+        
+        .mcp-section {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+        }
+        
+        .mcp-section h3 {
+            font-size: 1rem;
+            color: #667eea;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .mcp-list {
+            list-style: none;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .mcp-item {
+            padding: 8px;
+            background: white;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            border-left: 3px solid #667eea;
+            font-size: 0.9rem;
+        }
+        
+        .mcp-item strong {
+            color: #667eea;
+            display: block;
+            margin-bottom: 4px;
+        }
+        
+        /* Right Panel - Flow Visualization */
+        .flow-panel {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            height: fit-content;
+            position: sticky;
+            top: 20px;
+        }
+        
+        .flow-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+        
+        .flow-header h2 {
+            font-size: 1.3rem;
+            color: #667eea;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .flow-controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .flow-controls button {
+            padding: 8px 12px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+        
+        .flow-controls button:hover:not(:disabled) {
+            background: #5568d3;
+            transform: translateY(-1px);
+        }
+        
+        .flow-controls button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        
+        .flow-info {
+            text-align: center;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 0.9rem;
+            color: #666;
+        }
+        
+        .flow-timeline {
+            max-height: 600px;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+        
+        .flow-step {
+            margin-bottom: 15px;
+            opacity: 0.4;
+            transition: all 0.3s ease;
+        }
+        
+        .flow-step.current {
+            opacity: 1;
+        }
+        
+        .flow-step.completed {
+            opacity: 0.7;
+        }
+        
+        .flow-node {
+            background: #f8f9fa;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        
+        .flow-node:hover {
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        
+        .flow-step.current .flow-node {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: #667eea;
+            box-shadow: 0 6px 20px rgba(102,126,234,0.4);
+            transform: scale(1.02);
+        }
+        
+        .flow-step.completed .flow-node {
+            background: #28a745;
+            color: white;
+            border-color: #1e7e34;
+        }
+        
+        .flow-node-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .flow-node-title {
+            font-weight: 600;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .flow-node-time {
+            font-size: 0.75rem;
+            opacity: 0.8;
+        }
+        
+        .flow-node-desc {
+            font-size: 0.85rem;
+            opacity: 0.9;
+            margin-bottom: 10px;
+        }
+        
+        .flow-node-details {
+            display: none;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255,255,255,0.2);
+            font-size: 0.85rem;
+        }
+        
+        .flow-step.current .flow-node-details {
+            display: block;
+        }
+        
+        .flow-node-details pre {
+            background: rgba(0,0,0,0.2);
+            padding: 8px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 0.8rem;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        
+        .flow-arrow {
+            text-align: center;
+            color: #ccc;
+            font-size: 1.5rem;
+            margin: 5px 0;
+            transition: color 0.3s;
+        }
+        
+        .flow-step.completed + .flow-step .flow-arrow,
+        .flow-step.current .flow-arrow {
+            color: #667eea;
+            animation: flow-pulse 1.5s ease-in-out infinite;
+        }
+        
+        @keyframes flow-pulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+        
+        .parallel-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .parallel-node {
+            background: rgba(255,255,255,0.1);
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        .tag {
+            display: inline-block;
+            padding: 3px 8px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            margin-right: 5px;
+        }
+        
+        .flow-step.current .tag {
+            background: rgba(255,255,255,0.3);
+        }
+        
+        .accordion {
+            background: #f8f9fa;
+            border: none;
+            border-radius: 6px;
+            padding: 12px;
+            margin-top: 10px;
+            cursor: pointer;
+            width: 100%;
+            text-align: left;
+            font-weight: 600;
+            color: #667eea;
+            transition: background 0.2s;
+        }
+        
+        .accordion:hover {
+            background: #e9ecef;
+        }
+        
+        .accordion.active {
+            background: #667eea;
+            color: white;
+        }
+        
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+            padding: 0 12px;
+        }
+        
+        .accordion-content.active {
+            max-height: 500px;
+            padding: 12px;
+            overflow-y: auto;
+        }
+        
+        @media (max-width: 1200px) {
+            .content-layout {
+                grid-template-columns: 1fr;
+            }
+            
+            .flow-panel {
+                position: relative;
+                top: 0;
+            }
+            
+            .mcp-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+        
+        .empty-state-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+        }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="qa-section">
-            <h1>Ask the Multi MCP Agent</h1>
-            <form id="ask-form" style="margin-bottom: 20px;">
-                <input type="text" id="message" placeholder="Enter your question..." size="40" required style="padding: 8px; width: 70%;" />
-                <button type="submit" style="padding: 8px 16px;">Ask</button>
-                <span id="loader"></span>
+    <div class="main-container">
+        <!-- Header Section -->
+        <div class="header">
+            <h1>🤖 AI ↔ MCP Flow Visualizer</h1>
+            <form id="query-form" class="query-form">
+                <input 
+                    type="text" 
+                    id="query-input" 
+                    class="query-input" 
+                    placeholder="Ask a question (e.g., 'what is 5 + 3?', 'show me calculation history')" 
+                    required
+                />
+                <button type="submit" class="btn" id="submit-btn">
+                    Ask Agent
+                    <span id="submit-spinner" class="spinner" style="display: none;"></span>
+                </button>
             </form>
-            <div id="result" style="min-height: 60px; background: #f9f9f9; border-radius: 6px;"></div>
         </div>
-        <div class="tools-section">
-            <h2 style="margin-top:0;">Available Tools</h2>
-            <ul id="tools-list" class="tools-list"></ul>
+        
+        <!-- Main Content Layout -->
+        <div class="content-layout">
+            <!-- Left Panel -->
+            <div class="left-panel">
+                <!-- Result Card -->
+                <div class="result-card">
+                    <h2 class="card-title">💬 Agent Response</h2>
+                    <div id="result-content" class="result-content">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">🎯</div>
+                            <p>Ask a question to see the AI agent's response</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- MCP Resources Card -->
+                <div class="mcp-resources-card">
+                    <h2 class="card-title">📦 Available MCP Resources</h2>
+                    <div class="mcp-grid">
+                        <div class="mcp-section">
+                            <h3>🛠️ Tools</h3>
+                            <ul id="tools-list" class="mcp-list"></ul>
+                        </div>
+                        <div class="mcp-section">
+                            <h3>📚 Resources</h3>
+                            <ul id="resources-list" class="mcp-list"></ul>
+                        </div>
+                        <div class="mcp-section">
+                            <h3>💬 Prompts</h3>
+                            <ul id="prompts-list" class="mcp-list"></ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Right Panel - Flow Visualization -->
+            <div class="flow-panel">
+                <div class="flow-header">
+                    <h2>🔄 Execution Flow</h2>
+                    <button class="btn-secondary btn-small" onclick="resetFlow()">Reset</button>
+                </div>
+                
+                <div id="flow-controls" class="flow-controls" style="display: none;">
+                    <button onclick="flowFirst()">⏮️</button>
+                    <button onclick="flowPrev()">◀️</button>
+                    <button id="play-pause-btn" onclick="togglePlayPause()">▶️</button>
+                    <button onclick="flowNext()">▶️</button>
+                    <button onclick="flowLast()">⏭️</button>
+                </div>
+                
+                <div id="flow-info" class="flow-info" style="display: none;">
+                    Step <span id="current-step">0</span> of <span id="total-steps">0</span>
+                    <span id="flow-duration"></span>
+                </div>
+                
+                <div id="flow-timeline" class="flow-timeline">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">⏳</div>
+                        <p>Execute a query to see the flow</p>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
+    
     <script>
-        async function fetchTools() {
+        // Global state
+        let currentTrace = null;
+        let currentStepIndex = 0;
+        let isPlaying = false;
+        let playInterval = null;
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchMCPResources();
+            
+            document.getElementById('query-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await handleQuery();
+            });
+        });
+        
+        async function handleQuery() {
+            const input = document.getElementById('query-input');
+            const query = input.value.trim();
+            if (!query) return;
+            
+            const submitBtn = document.getElementById('submit-btn');
+            const spinner = document.getElementById('submit-spinner');
+            
+            submitBtn.disabled = true;
+            spinner.style.display = 'inline-block';
+            
             try {
-                const resp = await fetch('http://127.0.0.1:8000/tools');
-                if (!resp.ok) throw new Error('No tools endpoint');
-                const data = await resp.json();
-                return data.tools || [];
-            } catch {
-                return [{name: 'Unknown', description: 'Tool list not available. Backend /tools endpoint missing.'}];
+                const response = await fetch('http://127.0.0.1:8000/ask', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: query })
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                console.log('API Response:', data); // Debug log
+                
+                // Display result
+                if (data.result) {
+                    displayResult(data.result);
+                } else {
+                    throw new Error('No result in response');
+                }
+                
+                // Display trace (only if available)
+                if (data.trace && data.trace.steps) {
+                    currentTrace = data.trace;
+                    renderFlowDiagram(currentTrace);
+                } else {
+                    console.warn('No trace data in response');
+                    showFlowError('Trace data not available');
+                }
+                
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('result-content').innerHTML = 
+                    `<p style="color: red;">Error: ${error.message}</p>`;
+                showFlowError(error.message);
+            } finally {
+                submitBtn.disabled = false;
+                spinner.style.display = 'none';
             }
         }
-
-        function renderTools(tools) {
-            const ul = document.getElementById('tools-list');
-            ul.innerHTML = '';
-            tools.forEach(tool => {
-                const li = document.createElement('li');
-                li.className = 'tool-item';
-                li.innerHTML = `<strong>${tool.name}</strong><br><span>${tool.description || ''}</span>`;
-                ul.appendChild(li);
+        
+        function showFlowError(message) {
+            const timeline = document.getElementById('flow-timeline');
+            timeline.innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-state-icon">⚠️</div>
+                    <p style="color: #e74c3c;">${message}</p>
+                </div>
+            `;
+        }
+        
+        function displayResult(resultText) {
+            const resultDiv = document.getElementById('result-content');
+            if (typeof marked !== 'undefined') {
+                marked.setOptions({
+                    breaks: true,
+                    gfm: true,
+                    headerIds: false,
+                    mangle: false
+                });
+                resultDiv.innerHTML = marked.parse(resultText);
+            } else {
+                resultDiv.textContent = resultText;
+            }
+        }
+        
+        function renderFlowDiagram(trace) {
+            const timeline = document.getElementById('flow-timeline');
+            const controls = document.getElementById('flow-controls');
+            const info = document.getElementById('flow-info');
+            
+            // Validate trace data
+            if (!trace || !trace.steps || !Array.isArray(trace.steps)) {
+                console.error('Invalid trace data:', trace);
+                showFlowError('Invalid trace data received');
+                return;
+            }
+            
+            if (trace.steps.length === 0) {
+                showFlowError('No execution steps to display');
+                return;
+            }
+            
+            timeline.innerHTML = '';
+            controls.style.display = 'flex';
+            info.style.display = 'block';
+            
+            document.getElementById('total-steps').textContent = trace.steps.length;
+            document.getElementById('flow-duration').textContent = 
+                ` • ${(trace.duration_ms / 1000).toFixed(2)}s`;
+            
+            // Group parallel tool calls
+            const groupedSteps = groupParallelSteps(trace.steps);
+            
+            groupedSteps.forEach((stepGroup, index) => {
+                if (Array.isArray(stepGroup)) {
+                    // Parallel group
+                    renderParallelGroup(stepGroup, index, timeline);
+                } else {
+                    // Single step
+                    renderStep(stepGroup, index, timeline);
+                }
+                
+                // Add arrow between steps
+                if (index < groupedSteps.length - 1) {
+                    const arrow = document.createElement('div');
+                    arrow.className = 'flow-arrow';
+                    arrow.textContent = '↓';
+                    timeline.appendChild(arrow);
+                }
+            });
+            
+            // Start at first step
+            currentStepIndex = 0;
+            updateFlowUI();
+        }
+        
+        function groupParallelSteps(steps) {
+            const grouped = [];
+            const parallelGroups = new Map();
+            
+            steps.forEach(step => {
+                if (step.parallel_group) {
+                    if (!parallelGroups.has(step.parallel_group)) {
+                        parallelGroups.set(step.parallel_group, []);
+                    }
+                    parallelGroups.get(step.parallel_group).push(step);
+                } else {
+                    // Check if we have pending parallel group
+                    if (parallelGroups.size > 0) {
+                        parallelGroups.forEach(group => {
+                            grouped.push(group);
+                        });
+                        parallelGroups.clear();
+                    }
+                    grouped.push(step);
+                }
+            });
+            
+            // Add any remaining parallel groups
+            if (parallelGroups.size > 0) {
+                parallelGroups.forEach(group => {
+                    grouped.push(group);
+                });
+            }
+            
+            return grouped;
+        }
+        
+        function renderStep(step, index, container) {
+            const stepDiv = document.createElement('div');
+            stepDiv.className = 'flow-step';
+            stepDiv.dataset.index = index;
+            
+            const node = createNodeElement(step);
+            stepDiv.appendChild(node);
+            
+            container.appendChild(stepDiv);
+        }
+        
+        function renderParallelGroup(steps, index, container) {
+            const groupDiv = document.createElement('div');
+            groupDiv.className = 'flow-step';
+            groupDiv.dataset.index = index;
+            
+            const groupNode = document.createElement('div');
+            groupNode.className = 'flow-node';
+            groupNode.innerHTML = `
+                <div class="flow-node-header">
+                    <div class="flow-node-title">⚡ Parallel Tool Calls</div>
+                    <span class="tag">${steps.length} tools</span>
+                </div>
+                <div class="parallel-group" id="parallel-${index}"></div>
+            `;
+            
+            groupDiv.appendChild(groupNode);
+            container.appendChild(groupDiv);
+            
+            // Add individual nodes
+            const parallelContainer = groupNode.querySelector(`#parallel-${index}`);
+            steps.forEach(step => {
+                const miniNode = createMiniNodeElement(step);
+                parallelContainer.appendChild(miniNode);
             });
         }
-
-        document.getElementById('ask-form').addEventListener('submit', async function(e) {
-            e.preventDefault();
-            const message = document.getElementById('message').value;
-            document.getElementById('result').textContent = '';
-            document.getElementById('loader').style.display = 'inline-block';
-            const response = await fetch('http://127.0.0.1:8000/ask', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message })
+        
+        function createNodeElement(step) {
+            const node = document.createElement('div');
+            node.className = 'flow-node';
+            
+            const icon = getStepIcon(step.type);
+            const title = getStepTitle(step.type);
+            const desc = getStepDescription(step);
+            const time = new Date(step.timestamp).toLocaleTimeString();
+            
+            let detailsHTML = '';
+            if (step.data) {
+                detailsHTML = `
+                    <div class="flow-node-details">
+                        <button class="accordion" onclick="toggleAccordion(this)">
+                            📋 View Details
+                        </button>
+                        <div class="accordion-content">
+                            <pre>${JSON.stringify(step.data, null, 2)}</pre>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            node.innerHTML = `
+                <div class="flow-node-header">
+                    <div class="flow-node-title">${icon} ${title}</div>
+                    <div class="flow-node-time">${time}</div>
+                </div>
+                <div class="flow-node-desc">${desc}</div>
+                ${detailsHTML}
+            `;
+            
+            return node;
+        }
+        
+        function createMiniNodeElement(step) {
+            const node = document.createElement('div');
+            node.className = 'parallel-node';
+            
+            const icon = getStepIcon(step.type);
+            const desc = getStepDescription(step);
+            
+            node.innerHTML = `
+                <div style="font-weight: 600; margin-bottom: 5px;">${icon}</div>
+                <div style="font-size: 0.8rem; opacity: 0.9;">${desc}</div>
+            `;
+            
+            return node;
+        }
+        
+        function getStepIcon(type) {
+            const icons = {
+                'user_query': '👤',
+                'llm_thinking': '🧠',
+                'decision_tool_call': '🎯',
+                'decision_final_answer': '✅',
+                'llm_end': '💭',
+                'tool_call_start': '🛠️',
+                'tool_call_end': '✅',
+                'resource_fetch': '📦',
+                'prompt_template': '💬',
+                'final_response': '🎯'
+            };
+            return icons[type] || '📌';
+        }
+        
+        function getStepTitle(type) {
+            const titles = {
+                'user_query': 'User Query',
+                'llm_thinking': 'AI Analyzing',
+                'decision_tool_call': 'Decision: Call Tools',
+                'decision_final_answer': 'Decision: Provide Answer',
+                'llm_end': 'AI Response',
+                'tool_call_start': 'Tool Call',
+                'tool_call_end': 'Tool Result',
+                'resource_fetch': 'Resource Fetch',
+                'prompt_template': 'Prompt Template',
+                'final_response': 'Final Answer'
+            };
+            return titles[type] || type;
+        }
+        
+        function getStepDescription(step) {
+            const data = step.data;
+            
+            switch(step.type) {
+                case 'user_query':
+                    return data.query;
+                case 'llm_thinking':
+                    return data.thought || 'Analyzing context...';
+                case 'decision_tool_call':
+                    return data.reasoning || 'Decided to call tools';
+                case 'decision_final_answer':
+                    return data.reasoning || 'Ready to provide answer';
+                case 'tool_call_start':
+                    return `${data.server}: ${data.tool_name}(${JSON.stringify(data.arguments).slice(0, 50)}...)`;
+                case 'tool_call_end':
+                    return `Result: ${data.result_preview}`;
+                case 'resource_fetch':
+                    return data.uri;
+                case 'prompt_template':
+                    return data.prompt_name;
+                case 'llm_end':
+                    return data.response_preview;
+                case 'final_response':
+                    return data.response.slice(0, 100) + '...';
+                default:
+                    return '';
+            }
+        }
+        
+        function toggleAccordion(btn) {
+            btn.classList.toggle('active');
+            const content = btn.nextElementSibling;
+            content.classList.toggle('active');
+        }
+        
+        function updateFlowUI() {
+            const steps = document.querySelectorAll('.flow-step');
+            steps.forEach((step, index) => {
+                step.classList.remove('current', 'completed');
+                if (index < currentStepIndex) {
+                    step.classList.add('completed');
+                } else if (index === currentStepIndex) {
+                    step.classList.add('current');
+                    step.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
             });
-            const data = await response.json();
-            document.getElementById('result').textContent = data.result || 'No response.';
-            document.getElementById('loader').style.display = 'none';
-        });
-
-        fetchTools().then(renderTools);
+            
+            document.getElementById('current-step').textContent = currentStepIndex + 1;
+        }
+        
+        function flowFirst() {
+            currentStepIndex = 0;
+            updateFlowUI();
+        }
+        
+        function flowPrev() {
+            if (currentStepIndex > 0) {
+                currentStepIndex--;
+                updateFlowUI();
+            }
+        }
+        
+        function flowNext() {
+            const maxSteps = document.querySelectorAll('.flow-step').length;
+            if (currentStepIndex < maxSteps - 1) {
+                currentStepIndex++;
+                updateFlowUI();
+            }
+        }
+        
+        function flowLast() {
+            const maxSteps = document.querySelectorAll('.flow-step').length;
+            currentStepIndex = maxSteps - 1;
+            updateFlowUI();
+        }
+        
+        function togglePlayPause() {
+            isPlaying = !isPlaying;
+            const btn = document.getElementById('play-pause-btn');
+            
+            if (isPlaying) {
+                btn.textContent = '⏸️';
+                playInterval = setInterval(() => {
+                    flowNext();
+                    const maxSteps = document.querySelectorAll('.flow-step').length;
+                    if (currentStepIndex >= maxSteps - 1) {
+                        togglePlayPause();
+                    }
+                }, 1500);
+            } else {
+                btn.textContent = '▶️';
+                clearInterval(playInterval);
+            }
+        }
+        
+        function resetFlow() {
+            currentStepIndex = 0;
+            isPlaying = false;
+            if (playInterval) {
+                clearInterval(playInterval);
+                document.getElementById('play-pause-btn').textContent = '▶️';
+            }
+            updateFlowUI();
+        }
+        
+        // MCP Resources
+        async function fetchMCPResources() {
+            try {
+                const [tools, resources, prompts] = await Promise.all([
+                    fetch('http://127.0.0.1:8000/tools').then(r => r.json()),
+                    fetch('http://127.0.0.1:8000/resources').then(r => r.json()),
+                    fetch('http://127.0.0.1:8000/prompts').then(r => r.json())
+                ]);
+                
+                renderList('tools-list', tools.tools, t => `<strong>${t.name}</strong><span>${t.description}</span>`);
+                renderList('resources-list', resources.resources, r => `<strong>${r.name}</strong><span>${r.uri}</span>`);
+                renderList('prompts-list', prompts.prompts, p => `<strong>${p.name}</strong><span>${p.description}</span>`);
+            } catch (error) {
+                console.error('Error fetching MCP resources:', error);
+            }
+        }
+        
+        function renderList(id, items, template) {
+            const list = document.getElementById(id);
+            if (!items || items.length === 0) {
+                list.innerHTML = '<li class="mcp-item"><span>None available</span></li>';
+                return;
+            }
+            list.innerHTML = items.map(item => `<li class="mcp-item">${template(item)}</li>`).join('');
+        }
     </script>
 </body>
 </html>

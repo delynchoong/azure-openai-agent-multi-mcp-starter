@@ -2,14 +2,14 @@
     "servers": {
         "mcp_foundry_server": {
             "type": "stdio",
-            "command": "uvx",
+            "command": "${workspaceFolder}\\venv\\Scripts\\uvx.exe",
             "args": [
                 "--prerelease=allow",
                 "--from",
                 "git+https://github.com/azure-ai-foundry/mcp-foundry.git",
                 "run-azure-ai-foundry-mcp",
                 "--envFile",
-                "${workspaceFolder}/.env"
+                "${workspaceFolder}\\.env"
             ]
         }
     }

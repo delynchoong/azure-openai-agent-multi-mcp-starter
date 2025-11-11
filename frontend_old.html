@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ask the Multi MCP Agent</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f4faff; }
+        #result { margin-top: 20px; padding: 15px; border: 1px solid #ccc; background: #f9f9f9; border-radius: 6px; line-height: 1.6; }
+        #result h1, #result h2, #result h3 { color: #0078d4; margin-top: 1em; margin-bottom: 0.5em; }
+        #result h1 { font-size: 1.8em; }
+        #result h2 { font-size: 1.5em; }
+        #result h3 { font-size: 1.3em; }
+        #result p { margin: 0.8em 0; }
+        #result code { background: #e6f0fa; padding: 2px 6px; border-radius: 3px; font-family: 'Courier New', monospace; color: #c7254e; }
+        #result pre { background: #2d2d2d; color: #f8f8f2; padding: 12px; border-radius: 6px; overflow-x: auto; }
+        #result pre code { background: none; color: inherit; padding: 0; }
+        #result ul, #result ol { margin: 0.8em 0; padding-left: 2em; }
+        #result li { margin: 0.4em 0; }
+        #result blockquote { border-left: 4px solid #0078d4; margin: 1em 0; padding-left: 1em; color: #555; font-style: italic; }
+        #result a { color: #0078d4; text-decoration: none; }
+        #result a:hover { text-decoration: underline; }
+        #result table { border-collapse: collapse; width: 100%; margin: 1em 0; }
+        #result th, #result td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        #result th { background: #0078d4; color: white; }
+        #result strong { color: #333; }
+        #result em { color: #555; }
+        input, button { font-size: 1rem; }
+        .main-container { max-width: 1400px; margin: 0 auto; }
+        .qa-section { margin-bottom: 30px; }
+        .mcp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 20px; }
+        .mcp-card { background: white; border-radius: 8px; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .mcp-card h2 { margin-top: 0; color: #0078d4; font-size: 1.2rem; border-bottom: 2px solid #0078d4; padding-bottom: 10px; }
+        .mcp-list { list-style: none; padding: 0; margin: 0; min-height: 100px; max-height: 400px; overflow-y: auto; }
+        .mcp-item { margin-bottom: 16px; padding: 12px; background: #f9f9f9; border-radius: 6px; border-left: 3px solid #0078d4; }
+        .mcp-item strong { display: block; color: #0078d4; margin-bottom: 4px; }
+        .mcp-item span { font-size: 0.9em; color: #555; display: block; }
+        .mcp-item .uri { font-size: 0.85em; color: #888; font-family: monospace; margin-top: 4px; }
+        h1 { color: #0078d4; margin-bottom: 10px; }
+        .skeleton { background: linear-gradient(90deg, #e6f0fa 25%, #d0e4f7 50%, #e6f0fa 75%); background-size: 200% 100%; animation: skeleton-loading 1.5s ease-in-out infinite; border-radius: 4px; margin: 12px 0; }
+        .skeleton-title { height: 18px; width: 60%; margin-bottom: 8px; }
+        .skeleton-text { height: 14px; width: 85%; }
+        @keyframes skeleton-loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        #loader {
+            display: none;
+            border: 4px solid #e6f0fa;
+            border-top: 4px solid #0078d4;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            animation: spin 1s linear infinite;
+            margin-left: 16px;
+            vertical-align: middle;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        button { background: #0078d4; color: #fff; border: none; border-radius: 4px; cursor: pointer; transition: background 0.2s; padding: 10px 20px; }
+        button:hover { background: #005fa3; }
+        @media (max-width: 1024px) {
+            .mcp-grid { grid-template-columns: 1fr; }
+        }
+        
+        /* Flow Diagram Styles */
+        .layout-container { display: flex; gap: 20px; }
+        .left-panel { flex: 1; min-width: 0; }
+        .right-panel { width: 400px; background: white; border-radius: 8px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .flow-diagram { position: relative; }
+        .flow-title { font-size: 1.2rem; color: #0078d4; margin-bottom: 20px; font-weight: bold; text-align: center; }
+        .flow-node { background: #f0f0f0; border: 2px solid #ccc; border-radius: 8px; padding: 15px; margin: 10px 0; text-align: center; transition: all 0.3s ease; position: relative; }
+        .flow-node.active { background: #0078d4; color: white; border-color: #005fa3; box-shadow: 0 0 15px rgba(0,120,212,0.5); transform: scale(1.05); }
+        .flow-node.completed { background: #28a745; color: white; border-color: #1e7e34; }
+        .flow-node.processing { animation: pulse 1.5s ease-in-out infinite; }
+        .flow-node-title { font-weight: bold; font-size: 0.95rem; margin-bottom: 5px; }
+        .flow-node-desc { font-size: 0.8rem; opacity: 0.8; }
+        .flow-arrow { text-align: center; color: #0078d4; font-size: 1.5rem; margin: 5px 0; transition: all 0.3s ease; }
+        .flow-arrow.active { color: #28a745; animation: flow-down 1s ease-in-out; }
+        .flow-details { margin-top: 20px; padding: 15px; background: #f9f9f9; border-radius: 6px; min-height: 100px; max-height: 200px; overflow-y: auto; font-size: 0.85rem; }
+        .flow-details-title { font-weight: bold; color: #0078d4; margin-bottom: 8px; }
+        .flow-detail-item { margin: 5px 0; padding: 5px; background: white; border-radius: 4px; }
+        .flow-reset-btn { width: 100%; margin-top: 15px; background: #6c757d; }
+        .flow-reset-btn:hover { background: #5a6268; }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        @keyframes flow-down {
+            0% { transform: translateY(-10px); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        
+        @media (max-width: 1200px) {
+            .layout-container { flex-direction: column; }
+            .right-panel { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <div class="layout-container">
+            <!-- Left Panel: Q&A and MCP Cards -->
+            <div class="left-panel">
+                <div class="qa-section">
+                    <h1>🤖 Ask the Multi MCP Agent</h1>
+                    <form id="ask-form" style="margin-bottom: 20px;">
+                        <input type="text" id="message" placeholder="Enter your question..." size="60" required style="padding: 10px; width: 70%;" />
+                        <button type="submit">Ask</button>
+                        <span id="loader"></span>
+                    </form>
+                    <div id="result" style="min-height: 60px; background: #f9f9f9; border-radius: 6px; padding: 15px;"></div>
+                </div>
+
+                <div class="mcp-grid">
+                    <div class="mcp-card">
+                        <h2>🛠️ Tools</h2>
+                        <ul id="tools-list" class="mcp-list"></ul>
+                    </div>
+                    <div class="mcp-card">
+                        <h2>📦 Resources</h2>
+                        <ul id="resources-list" class="mcp-list"></ul>
+                    </div>
+                    <div class="mcp-card">
+                        <h2>💬 Prompts</h2>
+                        <ul id="prompts-list" class="mcp-list"></ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: Flow Diagram -->
+            <div class="right-panel">
+                <div class="flow-diagram">
+                    <div class="flow-title">🔄 AI ↔ MCP Flow</div>
+                    
+                    <div class="flow-node" id="node-user">
+                        <div class="flow-node-title">👤 User Query</div>
+                        <div class="flow-node-desc">Question submitted</div>
+                    </div>
+                    
+                    <div class="flow-arrow" id="arrow-1">↓</div>
+                    
+                    <div class="flow-node" id="node-ai-1">
+                        <div class="flow-node-title">🤖 AI Agent</div>
+                        <div class="flow-node-desc">Analyzing request</div>
+                    </div>
+                    
+                    <div class="flow-arrow" id="arrow-2">↓</div>
+                    
+                    <div class="flow-node" id="node-mcp">
+                        <div class="flow-node-title">🔧 MCP Server</div>
+                        <div class="flow-node-desc">Tool execution</div>
+                    </div>
+                    
+                    <div class="flow-arrow" id="arrow-3">↓</div>
+                    
+                    <div class="flow-node" id="node-ai-2">
+                        <div class="flow-node-title">🤖 AI Agent</div>
+                        <div class="flow-node-desc">Processing results</div>
+                    </div>
+                    
+                    <div class="flow-arrow" id="arrow-4">↓</div>
+                    
+                    <div class="flow-node" id="node-response">
+                        <div class="flow-node-title">✅ Final Answer</div>
+                        <div class="flow-node-desc">Response delivered</div>
+                    </div>
+                    
+                    <div class="flow-details">
+                        <div class="flow-details-title">Flow Details</div>
+                        <div id="flow-log">Waiting for query...</div>
+                    </div>
+                    
+                    <button class="flow-reset-btn" onclick="resetFlow()">Reset Flow</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        // Flow diagram state management
+        let currentStep = 0;
+        let flowSteps = [];
+        
+        function addFlowLog(message, type = 'info') {
+            const flowLog = document.getElementById('flow-log');
+            const timestamp = new Date().toLocaleTimeString();
+            const logItem = document.createElement('div');
+            logItem.className = 'flow-detail-item';
+            logItem.innerHTML = `<strong>${timestamp}:</strong> ${message}`;
+            flowLog.appendChild(logItem);
+            flowLog.scrollTop = flowLog.scrollHeight;
+        }
+        
+        function activateNode(nodeId) {
+            const node = document.getElementById(nodeId);
+            if (node) {
+                node.classList.add('active', 'processing');
+            }
+        }
+        
+        function completeNode(nodeId) {
+            const node = document.getElementById(nodeId);
+            if (node) {
+                node.classList.remove('processing');
+                node.classList.add('completed');
+            }
+        }
+        
+        function activateArrow(arrowId) {
+            const arrow = document.getElementById(arrowId);
+            if (arrow) {
+                arrow.classList.add('active');
+            }
+        }
+        
+        function resetFlow() {
+            const nodes = document.querySelectorAll('.flow-node');
+            const arrows = document.querySelectorAll('.flow-arrow');
+            nodes.forEach(node => {
+                node.classList.remove('active', 'completed', 'processing');
+            });
+            arrows.forEach(arrow => {
+                arrow.classList.remove('active');
+            });
+            document.getElementById('flow-log').innerHTML = 'Waiting for query...';
+            currentStep = 0;
+            flowSteps = [];
+        }
+        
+        async function animateFlow() {
+            resetFlow();
+            
+            // Step 1: User query
+            addFlowLog('User submits query', 'info');
+            activateNode('node-user');
+            await sleep(800);
+            completeNode('node-user');
+            activateArrow('arrow-1');
+            
+            // Step 2: AI Agent receives query
+            await sleep(500);
+            addFlowLog('AI Agent analyzing request', 'info');
+            activateNode('node-ai-1');
+            await sleep(1000);
+            completeNode('node-ai-1');
+            activateArrow('arrow-2');
+            
+            // Step 3: MCP Server tool execution
+            await sleep(500);
+            addFlowLog('Calling MCP tool(s)', 'info');
+            activateNode('node-mcp');
+            await sleep(1500);
+            completeNode('node-mcp');
+            activateArrow('arrow-3');
+            
+            // Step 4: AI processes results
+            await sleep(500);
+            addFlowLog('AI Agent processing tool results', 'info');
+            activateNode('node-ai-2');
+            await sleep(1000);
+            completeNode('node-ai-2');
+            activateArrow('arrow-4');
+            
+            // Step 5: Final response
+            await sleep(500);
+            addFlowLog('Generating final response', 'success');
+            activateNode('node-response');
+            await sleep(800);
+            completeNode('node-response');
+            addFlowLog('✓ Flow completed successfully', 'success');
+        }
+        
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+        
+        function showSkeletonLoading(listId, count = 3) {
+            const ul = document.getElementById(listId);
+            ul.innerHTML = '';
+            for (let i = 0; i < count; i++) {
+                const li = document.createElement('li');
+                li.className = 'mcp-item';
+                li.innerHTML = `
+                    <div class="skeleton skeleton-title"></div>
+                    <div class="skeleton skeleton-text"></div>
+                `;
+                ul.appendChild(li);
+            }
+        }
+
+        async function fetchTools() {
+            try {
+                const resp = await fetch('http://127.0.0.1:8000/tools');
+                if (!resp.ok) throw new Error('No tools endpoint');
+                const data = await resp.json();
+                return data.tools || [];
+            } catch (err) {
+                console.error('Error fetching tools:', err);
+                return [];
+            }
+        }
+
+        async function fetchResources() {
+            try {
+                const resp = await fetch('http://127.0.0.1:8000/resources');
+                if (!resp.ok) throw new Error('No resources endpoint');
+                const data = await resp.json();
+                return data.resources || [];
+            } catch (err) {
+                console.error('Error fetching resources:', err);
+                return [];
+            }
+        }
+
+        async function fetchPrompts() {
+            try {
+                const resp = await fetch('http://127.0.0.1:8000/prompts');
+                if (!resp.ok) throw new Error('No prompts endpoint');
+                const data = await resp.json();
+                return data.prompts || [];
+            } catch (err) {
+                console.error('Error fetching prompts:', err);
+                return [];
+            }
+        }
+
+        function renderTools(tools) {
+            const ul = document.getElementById('tools-list');
+            ul.innerHTML = '';
+            if (tools.length === 0) {
+                ul.innerHTML = '<li class="mcp-item"><span>No tools available</span></li>';
+                return;
+            }
+            tools.forEach(tool => {
+                const li = document.createElement('li');
+                li.className = 'mcp-item';
+                li.innerHTML = `<strong>${tool.name}</strong><span>${tool.description || 'No description'}</span>`;
+                ul.appendChild(li);
+            });
+        }
+
+        function renderResources(resources) {
+            const ul = document.getElementById('resources-list');
+            ul.innerHTML = '';
+            if (resources.length === 0) {
+                ul.innerHTML = '<li class="mcp-item"><span>No resources available</span></li>';
+                return;
+            }
+            resources.forEach(resource => {
+                const li = document.createElement('li');
+                li.className = 'mcp-item';
+                li.innerHTML = `
+                    <strong>${resource.name}</strong>
+                    <span>${resource.description || 'No description'}</span>
+                    ${resource.uri ? `<div class="uri">${resource.uri}</div>` : ''}
+                `;
+                ul.appendChild(li);
+            });
+        }
+
+        function renderPrompts(prompts) {
+            const ul = document.getElementById('prompts-list');
+            ul.innerHTML = '';
+            if (prompts.length === 0) {
+                ul.innerHTML = '<li class="mcp-item"><span>No prompts available</span></li>';
+                return;
+            }
+            prompts.forEach(prompt => {
+                const li = document.createElement('li');
+                li.className = 'mcp-item';
+                const args = prompt.arguments ? ` (${prompt.arguments.map(a => a.name).join(', ')})` : '';
+                li.innerHTML = `
+                    <strong>${prompt.name}${args}</strong>
+                    <span>${prompt.description || 'No description'}</span>
+                `;
+                ul.appendChild(li);
+            });
+        }
+
+        document.getElementById('ask-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const message = document.getElementById('message').value;
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '';
+            document.getElementById('loader').style.display = 'inline-block';
+            
+            // Start flow animation
+            animateFlow();
+            
+            try {
+                const response = await fetch('http://127.0.0.1:8000/ask', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message })
+                });
+                const data = await response.json();
+                const markdownText = data.result || 'No response.';
+                
+                // Check if marked is available
+                if (typeof marked === 'undefined') {
+                    console.error('Marked library not loaded');
+                    resultDiv.textContent = markdownText;
+                } else {
+                    // Configure marked options for better rendering
+                    marked.setOptions({
+                        breaks: true,
+                        gfm: true,
+                        headerIds: false,
+                        mangle: false
+                    });
+                    // Parse and render markdown
+                    resultDiv.innerHTML = marked.parse(markdownText);
+                }
+            } catch (err) {
+                resultDiv.innerHTML = `<p style="color: red;">Error: ${err.message}</p>`;
+                addFlowLog(`❌ Error: ${err.message}`, 'error');
+            }
+            document.getElementById('loader').style.display = 'none';
+        });
+
+        // Initialize with skeleton loading
+        showSkeletonLoading('tools-list', 3);
+        showSkeletonLoading('resources-list', 4);
+        showSkeletonLoading('prompts-list', 3);
+
+        // Fetch and render all MCP primitives
+        Promise.all([
+            fetchTools().then(renderTools),
+            fetchResources().then(renderResources),
+            fetchPrompts().then(renderPrompts)
+        ]);
+    </script>
+</body>
+</html>
