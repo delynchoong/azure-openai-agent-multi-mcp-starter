@@ -12,9 +12,9 @@ This project is a comprehensive starter template for building **Model Context Pr
 
 See the MCP Agent Visualizer in action - watch how the AI processes questions, invokes tools, and generates answers step-by-step:
 
-![MCP Agent Visualizer Demo](./demo.gif)
+![MCP Agent Visualizer Demo](./image.png)
 
-> **Note**: The visualizer shows real-time execution trace with AI reasoning, tool calls, and final answers. Upload your demo.gif file to this repository to see it here!
+> **Note**: The visualizer shows real-time execution trace with AI reasoning, tool calls, and final answers.
 
 ---
 
